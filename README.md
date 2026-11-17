@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+﻿# Maison Fayla
 
-## Getting Started
+Animated one-page site for Maison Fayla (Belgian event fragrances: weddings, events, gifting).
+Signature: a polka-dot silk bow ties itself around the bottle as you scroll.
 
-First, run the development server:
+## Run
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+npm install
+npm run dev      # http://localhost:3000
+npm test         # enquiry validation tests
+npm run lint
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Hero video (Higgsfield)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Put the generated loop in `public/media/` and set `HERO_VIDEO` in `src/lib/content.ts`
+(e.g. `"/media/hero-loop.mp4"`). Until then the hero uses the built-in SVG bow animation.
+Prompt pack: see `docs/higgsfield-prompts.md`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Enquiry form
 
-## Learn More
+`POST /api/enquiry` validates input, has a honeypot and a simple rate limit. Set the three
+variables in `.env.example` to send real e-mail (Resend). Without them it replies "demo" and the
+UI says the request was not sent.
 
-To learn more about Next.js, take a look at the following resources:
+## Deploy
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Vercel (no custom domain yet): `vercel` for a preview, `vercel --prod` for production.
+Add the env vars in the Vercel dashboard.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Copy
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+All text is in `src/lib/content.ts`. The process steps and delivery claims are proposals and must be
+confirmed with the client before launch.
