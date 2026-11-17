@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Image from "next/image";
 import { BowBottle } from "./BowBottle";
 import { HERO_VIDEO } from "@/lib/content";
 
@@ -20,6 +21,9 @@ export function Hero() {
     // Reduced motion: show the finished, tied bow and finished headline. No pinning.
     mm.add("(prefers-reduced-motion: reduce)", () => {
       gsap.set(q("[data-reveal]"), { opacity: 1, y: 0 });
+      // No animation: go straight to the finished photograph.
+      gsap.set(q("[data-photo]"), { opacity: 1 });
+      gsap.set(q("[data-svg]"), { opacity: 0 });
     });
 
     mm.add("(prefers-reduced-motion: no-preference)", () => {
@@ -40,6 +44,7 @@ export function Hero() {
         transformOrigin: "200px 176px",
       });
       gsap.set(q("[data-reveal]"), { opacity: 0, y: 24 });
+      gsap.set(q("[data-photo]"), { opacity: 0 });
 
       const tl = gsap.timeline({
         scrollTrigger: {
@@ -79,7 +84,10 @@ export function Hero() {
           1.2,
         )
         .to(q("[data-reveal='2']"), { opacity: 1, y: 0, duration: 0.6 }, 1.8)
-        .to(q("[data-reveal='3']"), { opacity: 1, y: 0, duration: 0.6 }, 2.2);
+        .to(q("[data-reveal='3']"), { opacity: 1, y: 0, duration: 0.6 }, 2.2)
+        // Finale: the drawn bow dissolves into the real photograph.
+        .to(q("[data-svg]"), { opacity: 0, duration: 0.9 }, 3.2)
+        .to(q("[data-photo]"), { opacity: 1, duration: 1.1 }, 3.2);
     });
 
     return () => mm.revert();
@@ -108,6 +116,17 @@ export function Hero() {
         />
       )}
 
+      <div data-photo aria-hidden="true" className="absolute inset-0">
+        <Image
+          src="/media/hero.png"
+          alt=""
+          fill
+          sizes="100vw"
+          className="object-cover object-[70%_center]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-cassis-deep/85 via-cassis-deep/55 to-cassis-deep/80 md:bg-gradient-to-r md:from-cassis-deep/90 md:via-cassis-deep/55 md:to-transparent" />
+      </div>
+
       <div className="relative mx-auto grid w-full max-w-6xl items-center gap-6 px-5 py-24 md:grid-cols-2 md:gap-10">
         <div>
           <p
@@ -122,7 +141,7 @@ export function Hero() {
             className="mt-5 font-display text-5xl leading-[1.05] sm:text-6xl md:text-7xl"
           >
             Des souvenirs
-            <span className="block pl-3 font-script text-5xl text-laiton-clair sm:text-6xl md:text-7xl">
+            <span className="block pl-3 font-script text-5xl text-laiton-clair sm:text-6xl md:text-5xl lg:text-6xl xl:text-7xl">
               que l’on peut porter
             </span>
           </h1>
@@ -139,7 +158,10 @@ export function Hero() {
           </a>
         </div>
 
-        <div className="order-first mx-auto h-[34svh] w-full max-w-sm md:order-none md:h-[62svh]">
+        <div
+          data-svg
+          className="order-first mx-auto h-[34svh] w-full max-w-sm md:order-none md:h-[62svh]"
+        >
           <BowBottle />
         </div>
       </div>
