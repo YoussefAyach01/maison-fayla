@@ -152,7 +152,7 @@ export function Hero() {
           <a
             data-reveal="3"
             href="#demande"
-            className="mt-8 inline-block bg-laiton px-7 py-3.5 text-sm font-medium tracking-wide text-encre uppercase transition hover:bg-laiton-clair"
+            className="mt-8 inline-block bg-laiton px-7 py-3.5 text-sm font-medium tracking-wide text-encre uppercase transition-colors hover:bg-laiton-clair"
           >
             Demander un devis
           </a>
