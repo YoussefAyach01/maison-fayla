@@ -6,12 +6,22 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 gsap.registerPlugin(ScrollTrigger);
 
-/** Frames extracted from the Higgsfield (Seedance 2.5) clip: ribbon on the stone -> tied bow. */
-const FRAMES = 145;
-const frameSrc = (i: number) =>
-  `/media/frames/f${String(i + 1).padStart(3, "0")}.webp`;
-/** Where the bottle sits in the source frame (fraction of width) and where we want it on screen. */
+/**
+ * Frames extracted from the Higgsfield (Seedance 2.5) clip, reversed: ribbon on the stone -> tied bow.
+ * 73 frames at 12 fps. Neighbouring frames are cross-blended while scrolling, so the motion looks
+ * continuous. Phones load an 800 px set (smaller download, ~100 MB decoded instead of ~270 MB).
+ */
+const FRAMES = 73;
+const BG = "#240513";
+const frameSrc = (i: number, small: boolean) =>
+  `/media/${small ? "frames-m" : "frames"}/f${String(i + 1).padStart(3, "0")}.webp`;
+/** Where the bottle sits in the source frame (fraction of width). */
 const BOTTLE_X = 0.52;
+
+type Frame = ImageBitmap | HTMLImageElement;
+const frameW = (f: Frame) => ("naturalWidth" in f ? f.naturalWidth : f.width);
+const frameH = (f: Frame) =>
+  "naturalHeight" in f ? f.naturalHeight : f.height;
 
 export function Hero() {
   const section = useRef<HTMLElement>(null);
@@ -20,83 +30,122 @@ export function Hero() {
   useEffect(() => {
     const root = section.current;
     const cv = canvas.current;
-    const ctx = cv?.getContext("2d");
+    // alpha:false lets the browser skip blending; we paint the background colour ourselves.
+    const ctx = cv?.getContext("2d", { alpha: false });
     if (!root || !cv || !ctx) return;
 
     const reduce = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
     const small = window.matchMedia("(max-width: 767px)").matches;
-    const stride = small ? 2 : 1; // phones load half the frames
-    const images: (HTMLImageElement | undefined)[] = new Array(FRAMES);
+    const frames: (Frame | undefined)[] = new Array(FRAMES);
     let target = reduce ? 1 : 0;
     let shown = target;
-    let lastDrawn = -1;
+    let lastPos = -1;
     let alive = true;
 
-    function nearestLoaded(i: number): HTMLImageElement | undefined {
+    function nearestLoaded(i: number): Frame | undefined {
       for (let d = 0; d < FRAMES; d++) {
-        const a = images[i - d];
+        const a = frames[i - d];
         if (a) return a;
-        const b = images[i + d];
+        const b = frames[i + d];
         if (b) return b;
       }
     }
 
-    function draw(force = false) {
-      const idx = Math.round(shown * (FRAMES - 1));
-      if (!force && idx === lastDrawn) return;
-      const img = nearestLoaded(idx);
-      if (!img || !cv || !ctx) return;
-      lastDrawn = idx;
-      const cw = cv.width;
-      const ch = cv.height;
-      // Wide screens: fit the frame to the height so the whole bottle stays in view.
-      // Narrow screens: cover the screen. The canvas fades out on the left (CSS mask).
-      const wide = cw / ch > img.naturalWidth / img.naturalHeight;
-      // Phones: bottle in the upper half (the text sits below); the image fades out under it.
+    function place(f: Frame, w: number, h: number) {
+      const fw = frameW(f);
+      const fh = frameH(f);
+      const wide = w / h > fw / fh;
+      // Phones: bottle in the upper half (the text sits below). Wide screens: fit the frame to the
+      // height and shift it right so the headline has room. Static gradient layers fade the edges.
       const s = small
-        ? (cw / img.naturalWidth) * 2.1
+        ? (w / fw) * 2.1
         : wide
-          ? (ch / img.naturalHeight) * 1.12
-          : Math.max(cw / img.naturalWidth, ch / img.naturalHeight) * 1.15;
-      const iw = img.naturalWidth * s;
-      const ih = img.naturalHeight * s;
-      const wantX = (small ? 0.5 : 0.66) * cw;
+          ? (h / fh) * 1.12
+          : Math.max(w / fw, h / fh) * 1.15;
+      const iw = fw * s;
+      const ih = fh * s;
+      const wantX = (small ? 0.5 : 0.66) * w;
       let x = wantX - BOTTLE_X * iw;
-      if (small || !wide) x = Math.min(0, Math.max(cw - iw, x));
-      const y = small ? 0.3 * ch - 0.52 * ih : (ch - ih) / 2;
-      ctx.drawImage(img, x, y, iw, ih);
+      if (small || !wide) x = Math.min(0, Math.max(w - iw, x));
+      const y = small ? 0.3 * h - 0.52 * ih : (h - ih) / 2;
+      return { x, y, iw, ih };
+    }
+
+    function draw(force = false) {
+      const pos = shown * (FRAMES - 1);
+      if (!force && Math.abs(pos - lastPos) < 0.02) return;
+      const i0 = Math.floor(pos);
+      const i1 = Math.min(i0 + 1, FRAMES - 1);
+      const a = pos - i0;
+      const f0 = nearestLoaded(i0);
+      if (!f0 || !cv || !ctx) return;
+      lastPos = pos;
+      const w = cv.width;
+      const h = cv.height;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = BG;
+      ctx.fillRect(0, 0, w, h);
+      const p0 = place(f0, w, h);
+      ctx.drawImage(f0, p0.x, p0.y, p0.iw, p0.ih);
+      const f1 = frames[i1];
+      if (f1 && a > 0.01) {
+        const p1 = place(f1, w, h);
+        ctx.globalAlpha = a;
+        ctx.drawImage(f1, p1.x, p1.y, p1.iw, p1.ih);
+        ctx.globalAlpha = 1;
+      }
     }
 
     function resize() {
       if (!cv) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cv.width = Math.round(cv.clientWidth * dpr);
-      cv.height = Math.round(cv.clientHeight * dpr);
+      // Phones: cap the pixel density (the source frames are small anyway).
+      const dpr = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
+      const w = Math.round(cv.clientWidth * dpr);
+      const h = Math.round(cv.clientHeight * dpr);
+      // Setting width/height clears the canvas, so skip it when nothing really changed
+      // (mobile browsers fire resize whenever the address bar slides).
+      if (w === cv.width && h === cv.height) return;
+      cv.width = w;
+      cv.height = h;
       draw(true);
     }
 
-    // Load first and last frames immediately, then the rest in order.
+    // ImageBitmaps are decoded once, off the main thread, and stay decoded (a plain <img> can be
+    // evicted from the decode cache and re-decoded mid-scroll, which shows up as a hitch).
+    async function load(i: number) {
+      const res = await fetch(frameSrc(i, small));
+      const blob = await res.blob();
+      if (typeof createImageBitmap === "function")
+        return createImageBitmap(blob);
+      const img = new Image();
+      img.src = URL.createObjectURL(blob);
+      await img.decode();
+      return img;
+    }
+
+    // Load first and last frames immediately, then the rest in order, 4 at a time.
     const order: number[] = [0, FRAMES - 1];
-    for (let i = stride; i < FRAMES - 1; i += stride) order.push(i);
+    for (let i = 1; i < FRAMES - 1; i++) order.push(i);
     let next = 0;
     function loadNext() {
       if (!alive || next >= order.length) return;
       const i = order[next++];
-      const img = new Image();
-      img.onload = () => {
-        images[i] = img;
-        draw(true);
-        loadNext();
-      };
-      img.onerror = loadNext;
-      img.src = frameSrc(i);
+      load(i)
+        .then((f) => {
+          if (!alive) return;
+          frames[i] = f;
+          draw(true);
+        })
+        .catch(() => {})
+        .finally(loadNext);
     }
-    for (let k = 0; k < 6; k++) loadNext(); // 6 parallel loaders
+    for (let k = 0; k < 4; k++) loadNext();
 
+    const ro = new ResizeObserver(resize);
+    ro.observe(cv);
     resize();
-    window.addEventListener("resize", resize);
 
     const tick = () => {
       shown += (target - shown) * 0.14; // light smoothing so scrubbing feels fluid
@@ -136,8 +185,9 @@ export function Hero() {
 
     return () => {
       alive = false;
-      window.removeEventListener("resize", resize);
+      ro.disconnect();
       mm.revert();
+      frames.forEach((f) => f && "close" in f && f.close());
     };
   }, []);
 
@@ -145,13 +195,18 @@ export function Hero() {
     <section
       ref={section}
       aria-labelledby="titre-hero"
-      className="relative bg-cassis-deep text-ivoire motion-reduce:h-svh h-[320svh]"
+      className="relative h-[320svh] bg-cassis-deep text-ivoire motion-reduce:h-svh"
     >
       <div className="sticky top-0 h-svh overflow-hidden">
         <canvas
           ref={canvas}
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full [mask-image:linear-gradient(to_bottom,black_48%,transparent_64%)] md:[mask-image:linear-gradient(to_right,transparent_18%,black_52%)]"
+          className="absolute inset-0 h-full w-full"
+        />
+        {/* Static fade layers (cheap) instead of a CSS mask on the canvas (expensive per frame). */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_48%,#240513_64%)] md:bg-[linear-gradient(to_right,#240513_18%,transparent_52%)]"
         />
         <div
           aria-hidden="true"
@@ -177,7 +232,7 @@ export function Hero() {
           </h1>
           <p
             data-late="1"
-            className="motion-reduce:!opacity-100 mt-6 hidden max-w-md text-lg text-ivoire/90 md:block"
+            className="mt-6 hidden max-w-md text-lg text-ivoire/90 motion-reduce:!opacity-100 md:block"
           >
             Un flacon noué à la main, à votre nom, pour chaque invité de votre
             mariage ou de votre événement.
@@ -185,7 +240,7 @@ export function Hero() {
           <a
             data-late="2"
             href="#demande"
-            className="motion-reduce:!opacity-100 mt-8 inline-block w-fit bg-laiton px-7 py-3.5 text-sm font-medium tracking-wide text-encre uppercase transition-colors hover:bg-laiton-clair"
+            className="mt-8 inline-block w-fit bg-laiton px-7 py-3.5 text-sm font-medium tracking-wide text-encre uppercase transition-colors hover:bg-laiton-clair motion-reduce:!opacity-100"
           >
             Demander un devis
           </a>
