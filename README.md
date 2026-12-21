@@ -1,5 +1,7 @@
 ﻿# Maison Fayla
 
+> **Concept demo.** A self-initiated design and engineering proposal, not affiliated with any real business. Names, prices and copy are placeholders.
+
 Animated one-page site for Maison Fayla (Belgian event fragrances: weddings, events, gifting).
 Signature: a polka-dot silk bow ties itself around the bottle as you scroll.
 
